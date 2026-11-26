@@ -132,3 +132,8 @@ dashed and annotated.
 - **No secrets.** Environment variables are documented by name, purpose, and consumer
   only — never by value.
 - **Documentation-only change set.** Nothing outside `docs/project-notes/` was modified.
+
+
+## v2 Production Upgrade
+
+- [17 — v2 Architecture Upgrade Guide](17-v2-architecture-upgrade-guide.md) — Complete walkthrough of Phases 0–5 (Drizzle migrations, encrypted Postgres BYOK, from-scratch SSE LLM loop, BullMQ + Redis Streams workers, Telegram channel, MCP client, local CLI bridge, and sandbox hardening).

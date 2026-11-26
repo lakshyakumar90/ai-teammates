@@ -38,6 +38,12 @@ export const DOCS_SECTIONS: DocsNavSection[] = [
         shortTitle: "Architecture & Design",
         order: 3,
       },
+      {
+        slug: "17-v2-architecture-upgrade-guide",
+        title: "17 — v2 Architecture Upgrade Guide",
+        shortTitle: "v2 Upgrade Guide",
+        order: 17,
+      },
     ],
   },
   {

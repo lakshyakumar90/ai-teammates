@@ -16,6 +16,8 @@ import {
 
 import { ChatAvatar } from "@/components/chat-avatar"
 import { LandingDemos } from "@/components/landing-demos"
+import { LandingV2Showcase } from "@/components/landing-v2-showcase"
+import { ThemeToggle } from "@/components/theme-toggle"
 import styles from "./landing.module.css"
 
 export const metadata: Metadata = {
@@ -142,6 +144,7 @@ export default async function LandingPage() {
           <Brand />
         </Link>
         <nav className={styles.navigation} aria-label="Main navigation">
+          <a href="#v2-architecture">v2 Upgrades</a>
           <a href="#work-together">Product</a>
           <a href="#memory">Memory</a>
           <a href="#your-team">Your team</a>
@@ -149,13 +152,28 @@ export default async function LandingPage() {
           <Link href="/docs">Docs</Link>
           <a href="#questions">Questions</a>
         </nav>
-        <Link
-          href={isAuthenticated ? "/dashboard" : "/sign-in"}
-          className={styles.headerAction}
-        >
-          {isAuthenticated ? "Dashboard" : "Sign in"}
-          <ArrowUpRight size={15} />
-        </Link>
+        <div className="flex items-center gap-2">
+          <ThemeToggle className="rounded-full" />
+          {isAuthenticated ? (
+            <Link href="/dashboard" className={styles.headerAction}>
+              Dashboard
+              <ArrowUpRight size={15} />
+            </Link>
+          ) : (
+            <>
+              <Link
+                href="/sign-in"
+                className="inline-flex items-center rounded-full border border-border/80 bg-background/80 px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+              >
+                Sign in
+              </Link>
+              <Link href="/sign-up" className={styles.headerAction}>
+                Get Started
+                <ArrowUpRight size={15} />
+              </Link>
+            </>
+          )}
+        </div>
       </header>
 
       <main id="main-content">
@@ -218,6 +236,8 @@ export default async function LandingPage() {
             <ArrowDown size={14} />
           </a>
         </section>
+
+        <LandingV2Showcase />
 
         <section className={styles.introduction} id="work-together">
           <h2>

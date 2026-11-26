@@ -1196,3 +1196,15 @@
     scroll-behavior: auto !important;
   }
 }
+
+:global(.dark) .landing {
+  --canvas: #0b0c0e;
+  --surface: #14161a;
+  --ink: #f4f4f6;
+  --muted: #a1a1aa;
+  --line: rgba(255, 255, 255, 0.12);
+  --pill: #f4f4f6;
+  --pill-ink: #0b0c0e;
+  background: var(--canvas);
+  color: var(--ink);
+}
