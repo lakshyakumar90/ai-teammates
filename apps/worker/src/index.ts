@@ -7,6 +7,7 @@ import { openaiAdapter, openrouterAdapter } from "../../../lib/ai/core/providers
 import type { LLMProviderAdapter, StreamEvent } from "../../../lib/ai/core/types"
 import { getUserApiKeys } from "../../../lib/ai/user-api-keys"
 import { discoverBotMcpTools } from "../../../lib/mcp/client"
+import { startBridgeRelayServer } from "../../../lib/bridge/relay"
 import { db } from "../../../lib/db/client"
 import { chats, workerRuns } from "../../../lib/db/schema"
 import { ensureUsagePeriod } from "../../../lib/usage"
@@ -301,6 +302,9 @@ if (
   const { worker } = startChatWorker()
   const sandboxWorker = startSandboxWorker()
   const briefingsWorker = startScheduledBriefingsWorker()
+  void startBridgeRelayServer()
+    .then((relay) => console.info(`[worker] bridge WS relay listening on :${relay.port}`))
+    .catch((err) => console.error("[worker] bridge relay failed:", err))
   void registerSandboxRecoveryCron().catch((err) =>
     console.error("[worker] failed to register sandbox recovery cron:", err)
   )

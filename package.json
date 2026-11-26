@@ -16,7 +16,8 @@
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
     "test:unit": "node --experimental-transform-types --import ./tests/resolve-ts.mjs --test tests/*.test.mjs",
-    "worker:dev": "node --experimental-transform-types --import ./tests/resolve-ts.mjs apps/worker/src/index.ts"
+    "worker:dev": "node --experimental-transform-types --import ./tests/resolve-ts.mjs apps/worker/src/index.ts",
+    "bridge:start": "node --experimental-transform-types packages/local-bridge/src/index.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.96",
@@ -83,6 +84,7 @@
     "streamdown": "^2.7.0",
     "tw-animate-css": "^1.4.0",
     "use-stick-to-bottom": "^1.1.6",
+    "ws": "^8.23.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -97,6 +99,7 @@
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^6.1.2",
     "drizzle-kit": "^0.31.11",
     "eslint": "^9",
