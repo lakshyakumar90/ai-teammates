@@ -15,6 +15,8 @@ import {
   type ChatRunJobData,
 } from "../../../lib/queue/chat-queue"
 import { createRedisConnection } from "../../../lib/queue/redis"
+import { createTelegramApiClient } from "../../../lib/telegram/api"
+import { createTelegramStreamSink } from "../../../lib/telegram/stream-sink"
 import {
   registerSandboxRecoveryCron,
   SANDBOX_LEASES_QUEUE,
@@ -124,8 +126,17 @@ export async function processChatRunJob(
     })
   const adapter = (deps.resolveAdapter ?? selectProviderAdapter)(data.provider)
   const tools = deps.resolveTools ? await deps.resolveTools(data) : {}
+  const telegramSink =
+    data.channel === "telegram" && data.telegramChatId && process.env.TELEGRAM_BOT_TOKEN
+      ? createTelegramStreamSink({
+          api: createTelegramApiClient(),
+          chatId: data.telegramChatId,
+          threadId: data.threadId,
+        })
+      : null
 
   try {
+    if (telegramSink) await telegramSink.init()
     const apiKey = await resolveApiKey(data.userId, data.provider)
     const result = await runAgentLoop({
       provider: adapter,
@@ -141,6 +152,7 @@ export async function processChatRunJob(
       promptCacheKey: `bot:${data.botId}:${data.mode ?? "direct"}`,
       onEvent: async (event) => {
         await appendStreamEvent(data.runId, event, deps.redis)
+        if (telegramSink) await telegramSink.handleEvent(event)
         if (deps.onStreamEvent) {
           await deps.onStreamEvent(event, data)
         }
