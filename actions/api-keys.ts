@@ -2,7 +2,10 @@
 
 import { auth } from "@clerk/nextjs/server"
 import { apiKeySchema } from "@/lib/api-key-schema"
-import { apiKeyClient } from "@/lib/ai/user-api-keys"
+import {
+  removeUserProviderKey,
+  saveUserProviderKey,
+} from "@/lib/ai/user-api-keys"
 import { validateProviderKey } from "@/lib/ai/provider-key-validation"
 import { authenticationFailure } from "@/lib/auth-policy"
 
@@ -17,11 +20,7 @@ export async function saveApiKey(input: unknown) {
       parsed.data.key
     )
     if (error) return { error }
-    await apiKeyClient().users.updateUserMetadata(userId, {
-      privateMetadata: {
-        providerApiKeys: { [parsed.data.provider]: parsed.data.key },
-      },
-    })
+    await saveUserProviderKey(userId, parsed.data.provider, parsed.data.key)
     return { success: true }
   } catch {
     return { error: "Could not save your API key. Try again." }
@@ -34,9 +33,7 @@ export async function removeApiKey(input: unknown) {
   const parsed = apiKeySchema.shape.provider.safeParse(input)
   if (!parsed.success) return { error: "Unknown provider." }
   try {
-    await apiKeyClient().users.updateUserMetadata(userId, {
-      privateMetadata: { providerApiKeys: { [parsed.data]: null } },
-    })
+    await removeUserProviderKey(userId, parsed.data)
     return { success: true }
   } catch {
     return { error: "Could not remove your API key. Try again." }

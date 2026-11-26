@@ -81,6 +81,22 @@ export const chatgptConnections = pgTable("chatgpt_connections", {
   revision: integer("revision").notNull().default(0),
 })
 
+
+// BYOK provider API keys encrypted at rest with AES-256-GCM (never exposed to browser props).
+export const userProviderKeys = pgTable(
+  "user_provider_keys",
+  {
+    userId: text("user_id").notNull(),
+    provider: text("provider").notNull(),
+    encryptedKey: text("encrypted_key").notNull(),
+    keyLast4: text("key_last4").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.provider] })]
+)
+
 export const oauthAttempts = pgTable("oauth_attempts", {
   stateHash: text("state_hash").primaryKey(),
   userId: text("user_id").notNull(),
