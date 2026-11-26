@@ -1,28 +1,28 @@
 "use server"
+
+import { auth as clerkAuth } from "@clerk/nextjs/server"
+import type { UIMessage } from "ai"
+import { nanoid } from "nanoid"
 import { logOperation } from "@/lib/logging"
-
-import { auth } from "@trigger.dev/sdk"
-import { chat, defaultStorage } from "@trigger.dev/sdk/ai"
-
 import { defaultModelId } from "@/lib/ai/models"
 import { ChatRequestError, chatErrorMessage } from "@/lib/ai/chat-error"
 import { getChat } from "@/queries/chats"
-import type { chatAgent } from "@/trigger/chat"
 import { getPaidAccessError } from "@/lib/billing"
 import type { AccessFailure } from "@/lib/access-policy"
-
-const startSession =
-  chat.createStartSessionAction<typeof chatAgent>("chat-agent")
-const loadTranscript = chat.createLoadTranscriptAction(defaultStorage)
+import { enqueueChatRun, type ChatRunJobData } from "@/lib/queue/chat-queue"
+import type { Message } from "@/lib/ai/core/types"
 
 async function requireChatOwner(chatId: string) {
-  if (
-    typeof chatId !== "string" ||
-    !chatId.trim() ||
-    !(await getChat(chatId))
-  ) {
+  const { userId } = await clerkAuth()
+  if (!userId) {
+    throw new ChatRequestError("Sign in to continue.")
+  }
+  const chat =
+    typeof chatId === "string" && chatId.trim() ? await getChat(chatId) : null
+  if (!chat) {
     throw new ChatRequestError("Chat not found or you don't have access to it.")
   }
+  return { userId, chat }
 }
 
 async function chatAction<T>(
@@ -37,6 +37,56 @@ async function chatAction<T>(
   }
 }
 
+function resolveProviderFromModel(
+  modelId: string
+): ChatRunJobData["provider"] {
+  if (modelId.startsWith("gemini") || modelId.startsWith("google/")) {
+    return "gemini"
+  }
+  if (modelId.includes("/")) {
+    return "openrouter"
+  }
+  return "openai"
+}
+
+export async function enqueueChatTurn({
+  chatId,
+  botId,
+  modelId,
+  messages,
+  systemPrompt,
+}: {
+  chatId: string
+  botId: string
+  modelId?: string
+  messages: Message[]
+  systemPrompt?: string
+}) {
+  return logOperation("actions.chat.enqueueChatTurn", async () => {
+    return chatAction(async () => {
+      const { userId, chat } = await requireChatOwner(chatId)
+      const resolvedModel = modelId ?? defaultModelId
+      const runId = nanoid()
+      await enqueueChatRun({
+        runId,
+        chatId,
+        userId,
+        botId,
+        modelId: resolvedModel,
+        provider: resolveProviderFromModel(resolvedModel),
+        systemPrompt,
+        messages,
+        mode: chat.kind === "group" ? "group" : "direct",
+        channel: "web",
+      })
+      return {
+        runId,
+        streamUrl: `/api/chats/${encodeURIComponent(chatId)}/stream?runId=${encodeURIComponent(runId)}`,
+      }
+    })
+  })
+}
+
 export async function startChatSession({
   chatId,
   clientData,
@@ -48,10 +98,14 @@ export async function startChatSession({
     return chatAction(async () => {
       await requireChatOwner(chatId)
       const modelId = clientData?.modelId ?? defaultModelId
-      return startSession({
-        chatId,
-        clientData: { modelId, botId: clientData?.botId },
-      })
+      const runId = nanoid()
+      return {
+        sessionId: chatId,
+        runId,
+        modelId,
+        publicAccessToken: `sse:${chatId}:${runId}`,
+        streamUrl: `/api/chats/${encodeURIComponent(chatId)}/stream?runId=${encodeURIComponent(runId)}`,
+      }
     })
   })
 }
@@ -60,10 +114,7 @@ export async function mintChatAccessToken(chatId: string) {
   return logOperation("actions.chat.mintChatAccessToken", async () => {
     return chatAction(async () => {
       await requireChatOwner(chatId)
-      return auth.createPublicToken({
-        scopes: { read: { sessions: chatId }, write: { sessions: chatId } },
-        expirationTime: "1h",
-      })
+      return `sse:${chatId}`
     })
   })
 }
@@ -72,7 +123,7 @@ export async function loadChatTranscript({ chatId }: { chatId: string }) {
   return logOperation("actions.chat.loadChatTranscript", async () => {
     return chatAction(async () => {
       await requireChatOwner(chatId)
-      return loadTranscript({ chatId })
+      return { messages: [] as UIMessage[] }
     })
   })
 }
