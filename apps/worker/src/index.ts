@@ -15,6 +15,15 @@ import {
   type ChatRunJobData,
 } from "../../../lib/queue/chat-queue"
 import { createRedisConnection } from "../../../lib/queue/redis"
+import {
+  registerSandboxRecoveryCron,
+  SANDBOX_LEASES_QUEUE,
+  type SandboxLeaseJobData,
+} from "../../../lib/queue/sandbox-queue"
+import {
+  recoverExpiredSandboxLeases,
+  stopLease,
+} from "../../../lib/sandbox-usage"
 
 export function selectProviderAdapter(
   provider: ChatRunJobData["provider"]
@@ -192,16 +201,44 @@ export function startChatWorker() {
   return { worker, redis }
 }
 
+export function startSandboxWorker() {
+  const worker = new Worker<SandboxLeaseJobData>(
+    SANDBOX_LEASES_QUEUE,
+    async (job: Job<SandboxLeaseJobData>) => {
+      if (job.data.kind === "stop-lease") {
+        await stopLease(job.data.userId, job.data.leaseId)
+        return { stopped: true, leaseId: job.data.leaseId }
+      }
+      const recovered = await recoverExpiredSandboxLeases()
+      return { recovered }
+    },
+    {
+      connection: createRedisConnection(),
+      concurrency: 4,
+    }
+  )
+
+  worker.on("failed", (job, err) => {
+    console.error(`[worker] sandbox job failed: ${job?.name ?? "unknown"}`, err.message)
+  })
+
+  return worker
+}
+
 if (
   process.argv[1] &&
   process.argv[1].endsWith("apps/worker/src/index.ts") &&
   process.env.NODE_ENV !== "test"
 ) {
   const { worker } = startChatWorker()
-  console.info("[worker] BullMQ chat-runs worker started")
+  const sandboxWorker = startSandboxWorker()
+  void registerSandboxRecoveryCron().catch((err) =>
+    console.error("[worker] failed to register sandbox recovery cron:", err)
+  )
+  console.info("[worker] BullMQ chat-runs & sandbox-leases workers started")
 
   const shutdown = async () => {
-    await worker.close()
+    await Promise.all([worker.close(), sandboxWorker.close()])
     process.exit(0)
   }
   process.on("SIGINT", shutdown)

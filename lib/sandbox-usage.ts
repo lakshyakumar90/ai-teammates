@@ -1,7 +1,7 @@
 import { DaytonaNotFoundError, type Sandbox } from "@daytona/sdk"
-import { tasks } from "@trigger.dev/sdk"
 import { and, eq, sql } from "drizzle-orm"
 import { nanoid } from "nanoid"
+import { scheduleStopSandboxLease } from "./queue/sandbox-queue"
 import { createDaytonaClient } from "./daytona-client"
 import { db } from "./db/client"
 import { sandboxLeases } from "./db/schema"
@@ -13,7 +13,6 @@ import {
   usageNow,
 } from "./usage"
 import { UsageLimitError, usageLimits } from "./usage-policy"
-import type { stopSandboxLease } from "../trigger/sandbox-usage"
 import { logger, errorType } from "./logging"
 import { setTimeout as delay } from "node:timers/promises"
 
@@ -163,11 +162,7 @@ export async function withSandboxLease(
       .where(eq(sandboxLeases.id, lease.id))
     // Schedule a durable wall-clock stop BEFORE starting/provisioning. Idle
     // timeouts alone can be bypassed by activity and are not a spending limit.
-    await tasks.trigger<typeof stopSandboxLease>(
-      "stop-sandbox-lease",
-      { userId, leaseId: lease.id },
-      { delay: lease.endsAt }
-    )
+    await scheduleStopSandboxLease(userId, lease.id, lease.endsAt)
     armed = true
     logger.info("Sandbox lease allocated", { leaseId: lease.id, seconds })
     const sandbox = await start()
@@ -230,4 +225,68 @@ export async function expiredLeases() {
     .select()
     .from(sandboxLeases)
     .where(sql`ends_at <= now()`)
+}
+
+export async function recoverExpiredSandboxLeases() {
+  const expired = await db
+    .select({ userId: sandboxLeases.userId, id: sandboxLeases.id })
+    .from(sandboxLeases)
+    .where(
+      sql`ends_at <= now() AND (stopping_until IS NULL OR stopping_until < now())`
+    )
+  for (const lease of expired) {
+    try {
+      await stopLease(lease.userId, lease.id)
+    } catch (error) {
+      logger.error("Failed to recover expired sandbox lease", {
+        leaseId: lease.id,
+        "error.type": errorType(error),
+      })
+    }
+  }
+  return expired.length
+}
+
+export interface LeaseStopDeps {
+  claimStopCas: (userId: string, leaseId: string) => Promise<{
+    id: string
+    userId: string
+    sandboxId: string
+    entryId: string | null
+    startsAt: Date
+  } | null>
+  stopSandbox: (sandboxId: string) => Promise<void>
+  settleUsage: (entryId: string, seconds: number) => Promise<void>
+  deleteLease: (userId: string, leaseId: string) => Promise<void>
+  releaseClaim: (leaseId: string) => Promise<void>
+  now?: () => number
+}
+
+/**
+ * Pure CAS-guarded lease stopper mirroring stopLease() invariants for deterministic
+ * concurrency verification (delayed stop vs 1-minute recovery cron).
+ */
+export async function stopLeaseWithDeps(
+  userId: string,
+  leaseId: string,
+  deps: LeaseStopDeps
+): Promise<boolean> {
+  const claimed = await deps.claimStopCas(userId, leaseId)
+  if (!claimed) return false
+  try {
+    await deps.stopSandbox(claimed.sandboxId)
+    if (claimed.entryId) {
+      const nowMs = (deps.now ?? Date.now)()
+      const seconds = Math.max(
+        1,
+        Math.ceil((nowMs - claimed.startsAt.getTime()) / 1000)
+      )
+      await deps.settleUsage(claimed.entryId, seconds)
+    }
+    await deps.deleteLease(userId, leaseId)
+    return true
+  } catch (err) {
+    await deps.releaseClaim(leaseId)
+    throw err
+  }
 }
