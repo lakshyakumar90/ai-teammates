@@ -14,6 +14,7 @@ import {
 import { enqueueChatRun, type ChatRunJobData } from "../queue/chat-queue"
 import { createTelegramApiClient, type TelegramApiClient } from "./api"
 import { completeTelegramPairing } from "./pairing"
+import { resolveApprovalDecision } from "./approvals"
 
 export interface TelegramUpdate {
   update_id: number
@@ -202,10 +203,41 @@ export async function handleTelegramUpdate(
     if (deps.onCallbackQuery) {
       await deps.onCallbackQuery(update.callback_query, api)
     } else {
-      await api.answerCallbackQuery({
-        callbackQueryId: update.callback_query.id,
-        text: "Action received.",
-      })
+      const rawData = update.callback_query.data ?? ""
+      const match = /^(approve|reject):(.+)$/.exec(rawData)
+      if (match) {
+        const decision = match[1] === "approve" ? "approved" : "rejected"
+        const approvalId = match[2]
+        const resolved = await resolveApprovalDecision({
+          approvalId,
+          decision,
+          telegramChatId: update.callback_query.message
+            ? String(update.callback_query.message.chat.id)
+            : undefined,
+          threadId: update.callback_query.message?.message_thread_id,
+        })
+        await api.answerCallbackQuery({
+          callbackQueryId: update.callback_query.id,
+          text: resolved.ok
+            ? `Tool execution ${decision}. Resuming teammate...`
+            : "This approval request has already been handled or expired.",
+        })
+        if (update.callback_query.message) {
+          await api.editMessageText({
+            chatId: update.callback_query.message.chat.id,
+            messageId: update.callback_query.message.message_id,
+            text: resolved.ok
+              ? `Decision recorded: *${decision.toUpperCase()}* (run resuming)`
+              : "Approval request expired or already resolved.",
+            parseMode: "Markdown",
+          }).catch(() => undefined)
+        }
+      } else {
+        await api.answerCallbackQuery({
+          callbackQueryId: update.callback_query.id,
+          text: "Action received.",
+        })
+      }
     }
     return { status: 200, body: { ok: true, handled: "callback_query" } }
   }

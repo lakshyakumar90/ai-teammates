@@ -17,6 +17,15 @@ import {
 import { createRedisConnection } from "../../../lib/queue/redis"
 import { createTelegramApiClient } from "../../../lib/telegram/api"
 import { createTelegramStreamSink } from "../../../lib/telegram/stream-sink"
+import { createPendingApproval } from "../../../lib/telegram/approvals"
+import {
+  SCHEDULED_BRIEFINGS_QUEUE,
+  type ScheduledBriefingJobData,
+} from "../../../lib/queue/schedule-queue"
+import { enqueueChatRun } from "../../../lib/queue/chat-queue"
+import { telegramConnections } from "../../../lib/db/schema"
+import { defaultModelId } from "../../../lib/ai/models"
+import { nanoid } from "nanoid"
 import {
   registerSandboxRecoveryCron,
   SANDBOX_LEASES_QUEUE,
@@ -150,6 +159,17 @@ export async function processChatRunJob(
       mode: data.mode ?? "direct",
       activeBotId: data.botId,
       promptCacheKey: `bot:${data.botId}:${data.mode ?? "direct"}`,
+      onApprovalRequired: async (payload) =>
+        createPendingApproval({
+          runId: data.runId,
+          userId: data.userId,
+          chatId: data.chatId,
+          botId: data.botId,
+          toolCallId: payload.toolCallId,
+          toolName: payload.toolName,
+          args: payload.args,
+          messages: payload.messages,
+        }),
       onEvent: async (event) => {
         await appendStreamEvent(data.runId, event, deps.redis)
         if (telegramSink) await telegramSink.handleEvent(event)
@@ -237,6 +257,39 @@ export function startSandboxWorker() {
   return worker
 }
 
+export function startScheduledBriefingsWorker() {
+  const worker = new Worker<ScheduledBriefingJobData>(
+    SCHEDULED_BRIEFINGS_QUEUE,
+    async (job: Job<ScheduledBriefingJobData>) => {
+      const { userId, botId, prompt, channel } = job.data
+      let telegramChatId: string | undefined
+      if (channel === "telegram") {
+        const [conn] = await db
+          .select()
+          .from(telegramConnections)
+          .where(eq(telegramConnections.userId, userId))
+          .limit(1)
+        telegramChatId = conn?.telegramChatId
+      }
+      const runId = nanoid()
+      await enqueueChatRun({
+        runId,
+        chatId: `schedule-${job.data.scheduleId}`,
+        userId,
+        botId,
+        modelId: defaultModelId,
+        provider: defaultModelId.startsWith("gemini") ? "gemini" : "openai",
+        messages: [{ role: "user", content: prompt }],
+        channel: telegramChatId ? "telegram" : "schedule",
+        telegramChatId,
+      })
+      return { enqueuedRunId: runId }
+    },
+    { connection: createRedisConnection(), concurrency: 3 }
+  )
+  return worker
+}
+
 if (
   process.argv[1] &&
   process.argv[1].endsWith("apps/worker/src/index.ts") &&
@@ -244,13 +297,14 @@ if (
 ) {
   const { worker } = startChatWorker()
   const sandboxWorker = startSandboxWorker()
+  const briefingsWorker = startScheduledBriefingsWorker()
   void registerSandboxRecoveryCron().catch((err) =>
     console.error("[worker] failed to register sandbox recovery cron:", err)
   )
   console.info("[worker] BullMQ chat-runs & sandbox-leases workers started")
 
   const shutdown = async () => {
-    await Promise.all([worker.close(), sandboxWorker.close()])
+    await Promise.all([worker.close(), sandboxWorker.close(), briefingsWorker.close()])
     process.exit(0)
   }
   process.on("SIGINT", shutdown)

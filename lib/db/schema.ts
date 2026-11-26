@@ -291,3 +291,55 @@ export const telegramTopicBindings = pgTable(
   },
   (table) => [primaryKey({ columns: [table.telegramChatId, table.threadId] })]
 )
+
+// Phase 3.3: Human-in-the-loop tool approvals & proactive cron briefings
+export const approvalStatusEnum = pgEnum("approval_status", [
+  "pending",
+  "approved",
+  "rejected",
+])
+
+export const pendingApprovals = pgTable(
+  "pending_approvals",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => nanoid()),
+    runId: text("run_id").notNull(),
+    userId: text("user_id").notNull(),
+    chatId: text("chat_id").notNull(),
+    botId: text("bot_id").notNull(),
+    toolCallId: text("tool_call_id").notNull(),
+    toolName: text("tool_name").notNull(),
+    toolArgsJson: text("tool_args_json").notNull(),
+    messagesJson: text("messages_json").notNull(),
+    status: approvalStatusEnum("status").notNull().default("pending"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("pending_approvals_user_idx").on(table.userId)]
+)
+
+export const scheduledJobs = pgTable(
+  "scheduled_jobs",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => nanoid()),
+    userId: text("user_id").notNull(),
+    botId: text("bot_id")
+      .notNull()
+      .references(() => bots.id, { onDelete: "cascade" }),
+    name: text("name").notNull().default("Scheduled briefing"),
+    cronExpr: text("cron_expr").notNull(),
+    prompt: text("prompt").notNull(),
+    channel: text("channel").notNull().default("telegram"),
+    enabled: boolean("enabled").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("scheduled_jobs_user_idx").on(table.userId)]
+)
