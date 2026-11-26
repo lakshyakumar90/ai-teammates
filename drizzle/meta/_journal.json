@@ -29,6 +29,13 @@
       "when": 1795717634962,
       "tag": "0003_familiar_hedge_knight",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795717710017,
+      "tag": "0004_fresh_jack_power",
+      "breakpoints": true
     }
   ]
 }

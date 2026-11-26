@@ -343,3 +343,24 @@ export const scheduledJobs = pgTable(
   },
   (table) => [index("scheduled_jobs_user_idx").on(table.userId)]
 )
+
+// Phase 4.1: Per-bot external Streamable HTTP MCP servers
+export const botMcpServers = pgTable(
+  "bot_mcp_servers",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => nanoid()),
+    botId: text("bot_id")
+      .notNull()
+      .references(() => bots.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    url: text("url").notNull(),
+    encryptedAuthHeader: text("encrypted_auth_header"),
+    enabled: boolean("enabled").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("bot_mcp_servers_bot_idx").on(table.botId)]
+)

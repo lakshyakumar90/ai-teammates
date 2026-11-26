@@ -6,6 +6,7 @@ import { geminiAdapter } from "../../../lib/ai/core/providers/gemini"
 import { openaiAdapter, openrouterAdapter } from "../../../lib/ai/core/providers/openai"
 import type { LLMProviderAdapter, StreamEvent } from "../../../lib/ai/core/types"
 import { getUserApiKeys } from "../../../lib/ai/user-api-keys"
+import { discoverBotMcpTools } from "../../../lib/mcp/client"
 import { db } from "../../../lib/db/client"
 import { chats, workerRuns } from "../../../lib/db/schema"
 import { ensureUsagePeriod } from "../../../lib/usage"
@@ -134,7 +135,9 @@ export async function processChatRunJob(
       return key
     })
   const adapter = (deps.resolveAdapter ?? selectProviderAdapter)(data.provider)
-  const tools = deps.resolveTools ? await deps.resolveTools(data) : {}
+  const tools = deps.resolveTools
+    ? await deps.resolveTools(data)
+    : await discoverBotMcpTools(data.botId).catch(() => ({}))
   const telegramSink =
     data.channel === "telegram" && data.telegramChatId && process.env.TELEGRAM_BOT_TOKEN
       ? createTelegramStreamSink({
