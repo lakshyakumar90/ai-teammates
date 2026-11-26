@@ -1,4 +1,5 @@
 import { parseSseStream } from "../sse-parser"
+import { buildPromptPrefixCacheConfig } from "./prompt-cache"
 import {
   assertUserApiKey,
   ProviderRequestError,
@@ -182,8 +183,9 @@ export function createGeminiAdapter(
         "Content-Type": "application/json",
         "x-goog-api-key": apiKey,
       }
-      if (request.promptCacheKey) {
-        headers["x-goog-cache-key"] = request.promptCacheKey
+      if (request.systemPrompt) {
+        const cache = buildPromptPrefixCacheConfig(request.systemPrompt, request.promptCacheKey)
+        Object.assign(headers, cache.geminiCacheHeader)
       }
 
       const response = await fetchFn(url, {

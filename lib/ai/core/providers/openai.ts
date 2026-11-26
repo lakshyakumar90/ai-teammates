@@ -1,4 +1,5 @@
 import { parseSseStream } from "../sse-parser"
+import { buildPromptPrefixCacheConfig } from "./prompt-cache"
 import {
   assertUserApiKey,
   ProviderRequestError,
@@ -169,8 +170,16 @@ export function createOpenAIAdapter(
       if (typeof request.maxOutputTokens === "number") {
         body.max_tokens = request.maxOutputTokens
       }
-      if (request.promptCacheKey && provider === "openai") {
-        body.prompt_cache_key = request.promptCacheKey
+      if (request.systemPrompt) {
+        const cache = buildPromptPrefixCacheConfig(request.systemPrompt, request.promptCacheKey)
+        if (provider === "openai") {
+          body.prompt_cache_key = cache.cacheKey
+        } else if (provider === "openrouter" && Array.isArray(body.messages) && body.messages[0]?.role === "system") {
+          body.messages[0] = {
+            role: "system",
+            content: [{ type: "text", text: request.systemPrompt, cache_control: cache.openRouterCacheControl }],
+          }
+        }
       }
 
       const headers: Record<string, string> = {

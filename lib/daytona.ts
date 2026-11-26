@@ -4,6 +4,7 @@ import "server-only"
 import { DaytonaNotFoundError, type Sandbox } from "@daytona/sdk"
 import { createDaytonaClient } from "./daytona-client"
 import { initializeBotMemory } from "./ai/bot-memory"
+import { applySandboxEgressPolicy } from "./daytona-egress"
 import { withSandboxLease, stopLease } from "./sandbox-usage"
 import { db } from "./db/client"
 import { sandboxLeases } from "./db/schema"
@@ -26,6 +27,7 @@ export async function createBotSandbox(botId: string, userId: string) {
           return created
         }
       )
+      await applySandboxEgressPolicy(sandbox)
       await initializeBotMemory(sandbox)
       const lease = await db.query.sandboxLeases.findFirst({
         where: and(

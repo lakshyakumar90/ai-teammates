@@ -1,4 +1,5 @@
 import { ChatHeader } from "@/components/chat-header"
+import { SandboxWarmer } from "@/components/sandbox-warmer"
 import { Chat } from "@/components/chat"
 import {
   ChatDesktopPreview,
@@ -42,6 +43,7 @@ export default async function ChatPage({
 
   return (
     <ChatDesktopProvider key={chatId}>
+      {chat.kind === "direct" ? <SandboxWarmer botId={bot.id} /> : null}
       <div className="flex h-full max-h-dvh min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden">
         <ResizablePanelGroup
           orientation="horizontal"
