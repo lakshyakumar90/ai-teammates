@@ -12,6 +12,8 @@ import {
 import { MaximizeIcon, MinimizeIcon } from "lucide-react"
 
 import { loadChatDesktop } from "@/actions/desktop"
+import { stopMySandbox } from "@/actions/usage"
+import { VncTakeoverBar } from "@/components/vnc-takeover-bar"
 import { handleAccessFailure } from "@/components/paid-access"
 import { useChatDesktop } from "@/components/chat-desktop"
 import { Button } from "@/components/ui/button"
@@ -56,7 +58,14 @@ export function ChatDesktopPreview() {
   const { setPreviewElement, setFullscreen, connection, aspectRatio } =
     useChatDesktop()
   return (
-    <div className="w-full min-w-0 p-3">
+    <div className="flex w-full min-w-0 flex-col">
+      <VncTakeoverBar
+        status={connection.state === "ready" ? "connected" : connection.state === "error" ? "stopped" : "warming"}
+        onStopLease={async () => {
+          await stopMySandbox()
+        }}
+      />
+      <div className="w-full min-w-0 p-3">
       <div className="relative w-full overflow-hidden" style={{ aspectRatio }}>
         <div
           ref={setPreviewElement}
@@ -73,6 +82,7 @@ export function ChatDesktopPreview() {
             <MaximizeIcon className="absolute top-3 right-3 size-4" />
           </button>
         )}
+      </div>
       </div>
     </div>
   )

@@ -201,3 +201,29 @@
   white-space: nowrap !important;
   text-align: left !important;
 }
+
+@keyframes ai-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.shimmer-block {
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--muted) 90%, transparent) 25%,
+    color-mix(in oklab, var(--accent) 75%, var(--muted)) 50%,
+    color-mix(in oklab, var(--muted) 90%, transparent) 75%
+  );
+  background-size: 200% 100%;
+  animation: ai-shimmer 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer-block {
+    animation: none;
+  }
+}

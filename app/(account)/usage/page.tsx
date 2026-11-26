@@ -6,6 +6,7 @@ import { ArrowLeftIcon, ClockIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { UsageCountdown } from "@/components/usage-countdown"
+import { UsageQuotaBar } from "@/components/usage-quota-bar"
 import { stopMySandbox } from "@/actions/usage"
 import { db } from "@/lib/db"
 import { bots, sandboxLeases, usageEntries } from "@/lib/db/schema"
@@ -81,6 +82,13 @@ export default async function UsagePage() {
   return (
     <section className="min-w-0 flex-1 bg-background px-4 py-8 text-foreground sm:px-8 sm:py-12">
       <div className="mx-auto max-w-4xl">
+        <div className="mb-8">
+          <UsageQuotaBar
+            sandboxHoursUsed={seconds / 3600}
+            sandboxHoursLimit={20}
+            estimatedByokSpendUsd={Number(totals[0]?.cost ?? 0) / 1e6}
+          />
+        </div>
         <header className="mb-10 flex flex-wrap items-start justify-between gap-5">
           <div>
             <Link
