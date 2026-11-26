@@ -260,3 +260,34 @@ export const chatMembersRelations = relations(chatMembers, ({ one }) => ({
     references: [bots.id],
   }),
 }))
+
+// Phase 3: Telegram channel pairing & Forum Topics routing
+export const telegramConnections = pgTable("telegram_connections", {
+  userId: text("user_id").primaryKey(),
+  telegramUserId: text("telegram_user_id").notNull().unique(),
+  telegramChatId: text("telegram_chat_id").notNull(),
+  defaultBotId: text("default_bot_id").references(() => bots.id, {
+    onDelete: "set null",
+  }),
+  pairedAt: timestamp("paired_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+})
+
+export const telegramPairTokens = pgTable("telegram_pair_tokens", {
+  tokenHash: text("token_hash").primaryKey(),
+  userId: text("user_id").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+})
+
+export const telegramTopicBindings = pgTable(
+  "telegram_topic_bindings",
+  {
+    telegramChatId: text("telegram_chat_id").notNull(),
+    threadId: integer("thread_id").notNull().default(0),
+    chatId: text("chat_id")
+      .notNull()
+      .references(() => chats.id, { onDelete: "cascade" }),
+  },
+  (table) => [primaryKey({ columns: [table.telegramChatId, table.threadId] })]
+)
