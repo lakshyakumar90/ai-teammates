@@ -146,3 +146,15 @@ The HTTP driver supports queries and batched transactions; interactive transacti
 require a different driver.
 
 Reference: [Drizzle Neon documentation](https://orm.drizzle.team/docs/connect-neon).
+
+## Local Development & Verification
+
+1. Install dependencies: `pnpm install`
+2. Generate and apply versioned Drizzle migrations:
+   - `pnpm db:generate` — generates SQL migrations in `drizzle/` from `lib/db/schema.ts`
+   - `pnpm db:migrate` — applies pending migrations to `DATABASE_URL_UNPOOLED`
+3. Run quality checks (mirrored in `.github/workflows/ci.yml`):
+   - `pnpm typecheck` (`tsc --noEmit`)
+   - `pnpm lint` (`eslint`)
+   - `pnpm test:unit` (`node --test` unit suites)
+   - `pnpm test:ui` (`vitest run`)

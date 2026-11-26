@@ -14,7 +14,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "test:unit": "node --experimental-transform-types --import ./tests/resolve-ts.mjs --test tests/*.test.mjs"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.96",

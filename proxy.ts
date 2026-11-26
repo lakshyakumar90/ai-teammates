@@ -1,10 +1,30 @@
-import { clerkMiddleware } from "@clerk/nextjs/server"
+import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server"
 
-export default clerkMiddleware({
-  // Local clock drift can reject a fresh session and cause a sign-in loop.
-  // Production keeps Clerk's default clock tolerance.
-  clockSkewInMs: process.env.NODE_ENV === "development" ? 60_000 : undefined,
-})
+const isProtectedRoute = createRouteMatcher([
+  "/dashboard(.*)",
+  "/chats(.*)",
+  "/api-keys(.*)",
+  "/billing(.*)",
+  "/memory(.*)",
+  "/profile(.*)",
+  "/usage(.*)",
+  "/schedules(.*)",
+  "/api/chats(.*)",
+  "/api/connections(.*)",
+])
+
+export default clerkMiddleware(
+  async (auth, req) => {
+    if (isProtectedRoute(req)) {
+      await auth.protect()
+    }
+  },
+  {
+    // Local clock drift can reject a fresh session and cause a sign-in loop.
+    // Production keeps Clerk's default clock tolerance.
+    clockSkewInMs: process.env.NODE_ENV === "development" ? 60_000 : undefined,
+  }
+)
 
 export const config = {
   matcher: [

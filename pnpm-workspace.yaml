@@ -1,6 +1,8 @@
 packages: []
 
 allowBuilds:
+  core-js: false
+  esbuild: true
   msw: false
   protobufjs: true
   sharp: true

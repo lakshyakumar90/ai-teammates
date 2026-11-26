@@ -21,7 +21,9 @@ const eslintConfig = defineConfig([
     ".pnpm-store/**",
     // Installed agent examples are not application source.
     ".agents/**",
+    ".claude/**",
     ".codex/**",
+    ".cursor/**",
   ]),
 ])
 
